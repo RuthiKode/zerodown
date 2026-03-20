@@ -1,0 +1,178 @@
+@import "tailwindcss";
+
+/* ── Base ──────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Keyframes ─────────────────────────────────────────── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0);    }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-14px); }
+}
+
+@keyframes pulse-ring {
+  0%   { transform: scale(0.9); opacity: 1; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+@keyframes ticker {
+  0%   { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position:  200% center; }
+}
+
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes confetti-fall {
+  0%   { transform: translateY(-10px) rotate(0deg);   opacity: 1; }
+  100% { transform: translateY(60px)  rotate(360deg); opacity: 0; }
+}
+
+/* ── Animation Utilities ───────────────────────────────── */
+.animate-fade-in-up   { animation: fadeInUp     0.55s ease-out both; }
+.animate-fade-in      { animation: fadeIn        0.4s  ease-out both; }
+.animate-slide-right  { animation: slideInRight  0.45s ease-out both; }
+.animate-float        { animation: float         4s    ease-in-out infinite; }
+.animate-ticker       { animation: ticker        22s   linear    infinite; }
+.animate-spin-slow    { animation: spin-slow     3s    linear    infinite; }
+.confetti-piece       { animation: confetti-fall 1.2s  ease-out  forwards; }
+
+/* Staggered animation delays */
+.animate-delay-1  { animation-delay: 0.08s; }
+.animate-delay-2  { animation-delay: 0.16s; }
+.animate-delay-3  { animation-delay: 0.24s; }
+.animate-delay-4  { animation-delay: 0.32s; }
+.animate-delay-5  { animation-delay: 0.42s; }
+.animate-delay-6  { animation-delay: 0.52s; }
+
+/* ── Glassmorphism Nav ─────────────────────────────────── */
+.glass-nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: rgba(3, 7, 18, 0.82);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.04);
+}
+
+/* ── Background Orbs ───────────────────────────────────── */
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  pointer-events: none;
+  opacity: 0.12;
+  will-change: opacity;
+}
+
+/* ── Typography ────────────────────────────────────────── */
+.gradient-text {
+  background: linear-gradient(135deg, #34d399 0%, #3b82f6 60%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.shimmer-text {
+  background: linear-gradient(90deg, #34d399 25%, #a3e4c7 50%, #34d399 75%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: shimmer 2.5s linear infinite;
+}
+
+/* ── Card Hover ────────────────────────────────────────── */
+.card-hover {
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  will-change: transform;
+}
+.card-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 40px rgba(52, 211, 153, 0.08), 0 4px 16px rgba(0,0,0,0.3);
+  border-color: rgba(52, 211, 153, 0.28) !important;
+}
+
+/* ── Button Effects ────────────────────────────────────── */
+.btn-glow:hover {
+  box-shadow: 0 0 24px rgba(52, 211, 153, 0.4), 0 4px 16px rgba(52, 211, 153, 0.2);
+}
+
+.btn-danger-glow:hover {
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.4), 0 4px 16px rgba(239, 68, 68, 0.2);
+}
+
+/* ── Pipeline Connector ────────────────────────────────── */
+.pipeline-connector {
+  position: relative;
+}
+.pipeline-connector::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -1rem;
+  width: 1rem;
+  height: 1px;
+  background: linear-gradient(to right, rgba(52,211,153,0.4), rgba(52,211,153,0.1));
+}
+
+/* ── Step Done Glow ────────────────────────────────────── */
+.step-done {
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.15);
+}
+
+/* ── Badge shimmer ─────────────────────────────────────── */
+.badge-live::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  margin-right: 6px;
+  animation: pulse-ring 1.5s ease-out infinite;
+}
+
+/* ── Focus ring (a11y) ─────────────────────────────────── */
+:focus-visible {
+  outline: 2px solid rgba(52, 211, 153, 0.7);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ── Scrollbar ─────────────────────────────────────────── */
+::-webkit-scrollbar         { width: 6px; height: 6px; }
+::-webkit-scrollbar-track   { background: #0f172a; }
+::-webkit-scrollbar-thumb   { background: #1e293b; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+/* ── Selection ─────────────────────────────────────────── */
+::selection { background: rgba(52, 211, 153, 0.25); }
