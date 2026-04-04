@@ -10,11 +10,26 @@ import {
   Zap,
   Play,
   ArrowLeft,
+  ShieldAlert,
 } from "lucide-react";
-import { useApp } from "@/lib/store";
+import { checkClaimExclusions, useApp } from "@/lib/store";
 import Link from "next/link";
 
-const disruptions = [
+type Disruption = {
+  type: string;
+  icon: typeof CloudRain;
+  color: string;
+  bg: string;
+  activeBg: string;
+  value: string;
+  severity: "moderate" | "high" | "severe";
+  description: string;
+  incomeProtected: number;
+  zone: string;
+  triggerCode?: string;
+};
+
+const disruptions: Disruption[] = [
   {
     type: "Heavy Rainfall",
     icon: CloudRain,
@@ -22,7 +37,7 @@ const disruptions = [
     bg: "bg-blue-500/10 border-blue-500/30",
     activeBg: "bg-blue-500/20 border-blue-500",
     value: "82 mm/hr",
-    severity: "severe" as const,
+    severity: "severe",
     description:
       "Extreme rainfall detected in your delivery zone. Deliveries halted across the area.",
     incomeProtected: 540,
@@ -35,7 +50,7 @@ const disruptions = [
     bg: "bg-purple-500/10 border-purple-500/30",
     activeBg: "bg-purple-500/20 border-purple-500",
     value: "AQI 387",
-    severity: "high" as const,
+    severity: "high",
     description:
       "Severe pollution alert. Platform is de-prioritising outdoor deliveries.",
     incomeProtected: 320,
@@ -47,8 +62,8 @@ const disruptions = [
     color: "text-red-400",
     bg: "bg-red-500/10 border-red-500/30",
     activeBg: "bg-red-500/20 border-red-500",
-    value: "46°C / 74% humidity",
-    severity: "high" as const,
+    value: "46C / 74% humidity",
+    severity: "high",
     description:
       "Extreme heat with high humidity. Workers are advised to halt outdoor activity.",
     incomeProtected: 410,
@@ -61,7 +76,7 @@ const disruptions = [
     bg: "bg-amber-500/10 border-amber-500/30",
     activeBg: "bg-amber-500/20 border-amber-500",
     value: "Section 144",
-    severity: "severe" as const,
+    severity: "severe",
     description:
       "Curfew imposed in the delivery zone. No movement permitted for 6 hours.",
     incomeProtected: 680,
@@ -74,11 +89,25 @@ const disruptions = [
     bg: "bg-emerald-500/10 border-emerald-500/30",
     activeBg: "bg-emerald-500/20 border-emerald-500",
     value: "78% order drop",
-    severity: "high" as const,
+    severity: "high",
     description:
       "Platform order volume has dropped severely. All nearby partners are affected.",
     incomeProtected: 290,
     zone: "Whitefield, Bengaluru",
+  },
+  {
+    type: "War-Time Emergency",
+    icon: ShieldAlert,
+    color: "text-rose-400",
+    bg: "bg-rose-500/10 border-rose-500/30",
+    activeBg: "bg-rose-500/20 border-rose-500",
+    value: "Armed conflict alert",
+    severity: "severe",
+    description:
+      "Security agencies have declared an armed conflict emergency in the zone. Operations are suspended immediately.",
+    incomeProtected: 0,
+    zone: "Border Security Zone",
+    triggerCode: "armed_conflict",
   },
 ];
 
@@ -111,9 +140,13 @@ export default function TriggerPage() {
   const [selected, setSelected] = useState<number | null>(null);
   const [firing, setFiring] = useState(false);
 
+  const selectedDisruption = selected !== null ? disruptions[selected] : null;
+  const exclusion = selectedDisruption
+    ? checkClaimExclusions(selectedDisruption.triggerCode ?? selectedDisruption.type)
+    : { excluded: false as const };
+
   const handleFire = async () => {
-    if (selected === null) return;
-    const d = disruptions[selected];
+    if (!selectedDisruption) return;
     setFiring(true);
 
     try {
@@ -122,11 +155,13 @@ export default function TriggerPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           disruption: {
-            type: d.type,
-            severity: d.severity,
-            value: d.value,
-            zone: d.zone,
-            incomeProtected: d.incomeProtected,
+            type: selectedDisruption.type,
+            severity: selectedDisruption.severity,
+            value: selectedDisruption.value,
+            zone: selectedDisruption.zone,
+            incomeProtected: selectedDisruption.incomeProtected,
+            excluded: exclusion.excluded,
+            exclusionReason: exclusion.reason,
           },
           workerZone: worker?.zone,
         }),
@@ -147,7 +182,7 @@ export default function TriggerPage() {
           trigger: string;
           triggerTime: string;
           incomeProtected: number;
-          status: "processing";
+          status: "processing" | "approved";
           fraudScore: number;
         };
       };
@@ -156,36 +191,35 @@ export default function TriggerPage() {
       addClaim(data.claim);
       await new Promise((r) => setTimeout(r, 1500));
       router.push(
-        `/claim?id=${data.claim.id}&trigger=${encodeURIComponent(d.type)}&amount=${d.incomeProtected}`
+        `/claim?id=${data.claim.id}&trigger=${encodeURIComponent(selectedDisruption.type)}&amount=${selectedDisruption.incomeProtected}&excluded=${exclusion.excluded ? "1" : "0"}&reason=${encodeURIComponent(exclusion.reason ?? "")}`
       );
       return;
     } catch {
-      // Graceful fallback if API route is unavailable
-      const zone = worker?.zone || d.zone;
-      const seed = `${d.type}|${zone}|${d.value}|${d.incomeProtected}`;
+      const zone = worker?.zone || selectedDisruption.zone;
+      const seed = `${selectedDisruption.type}|${zone}|${selectedDisruption.value}|${selectedDisruption.incomeProtected}`;
       const claimId = makeClaimId(seed);
       const fraudScore = fraudScoreFromSeed(seed);
 
       setActiveDisruption({
-        type: d.type,
-        severity: d.severity,
+        type: selectedDisruption.type,
+        severity: selectedDisruption.severity,
         zone,
         detectedAt: new Date().toLocaleTimeString("en-IN"),
-        value: d.value,
-        icon: d.type,
+        value: selectedDisruption.value,
+        icon: selectedDisruption.type,
       });
 
       addClaim({
         id: claimId,
-        trigger: d.type,
+        trigger: selectedDisruption.type,
         triggerTime: new Date().toLocaleString("en-IN"),
-        incomeProtected: d.incomeProtected,
-        status: "processing",
+        incomeProtected: selectedDisruption.incomeProtected,
+        status: exclusion.excluded ? "approved" : "processing",
         fraudScore,
       });
       await new Promise((r) => setTimeout(r, 1500));
       router.push(
-        `/claim?id=${claimId}&trigger=${encodeURIComponent(d.type)}&amount=${d.incomeProtected}`
+        `/claim?id=${claimId}&trigger=${encodeURIComponent(selectedDisruption.type)}&amount=${selectedDisruption.incomeProtected}&excluded=${exclusion.excluded ? "1" : "0"}&reason=${encodeURIComponent(exclusion.reason ?? "")}`
       );
     } finally {
       setFiring(false);
@@ -194,7 +228,6 @@ export default function TriggerPage() {
 
   return (
     <div className="min-h-screen bg-gray-950">
-      {/* Nav */}
       <nav className="glass-nav px-6 py-4 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5">
           <div className="w-9 h-9 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-500/30">
@@ -212,7 +245,6 @@ export default function TriggerPage() {
       </nav>
 
       <div className="max-w-4xl mx-auto px-6 py-12">
-        {/* Header */}
         <div className="text-center mb-12 animate-fade-in-up">
           <div className="inline-flex items-center gap-2 bg-red-500/10 border border-red-500/20 rounded-full px-4 py-1.5 text-red-400 text-sm mb-4">
             <Zap className="w-3.5 h-3.5" />
@@ -222,41 +254,47 @@ export default function TriggerPage() {
             Simulate a Disruption
           </h1>
           <p className="text-gray-400 max-w-xl mx-auto leading-relaxed">
-            Select any external event below. ZeroDown will detect it, validate
-            your location and activity, run fraud checks, and trigger an
-            automatic payout — all in real time.
+            Select any external event below. Covered events trigger the instant-payout
+            flow. Excluded events, like war-time emergencies, are detected and blocked
+            under policy terms.
           </p>
         </div>
 
-        {/* Disruption cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-          {disruptions.map((d, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => setSelected(i)}
-              aria-pressed={selected === i}
-              className={`text-left p-5 rounded-2xl border transition-all duration-200 ${
-                selected === i ? d.activeBg : d.bg
-              } hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500`}
-            >
-              <d.icon className={`w-6 h-6 ${d.color} mb-3`} />
-              <div className="font-semibold text-white mb-1">{d.type}</div>
-              <div className="text-sm text-gray-400 mb-3 leading-relaxed">
-                {d.description}
-              </div>
-              <div className="flex items-center justify-between pt-3 border-t border-white/10">
-                <span className="text-xs text-gray-500">{d.value}</span>
-                <span className={`text-xs font-semibold ${d.color}`}>
-                  ₹{d.incomeProtected} protected
-                </span>
-              </div>
-            </button>
-          ))}
+          {disruptions.map((d, i) => {
+            const eventExclusion = checkClaimExclusions(d.triggerCode ?? d.type);
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setSelected(i)}
+                aria-pressed={selected === i}
+                className={`text-left p-5 rounded-2xl border transition-all duration-200 ${
+                  selected === i ? d.activeBg : d.bg
+                } hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500`}
+              >
+                <d.icon className={`w-6 h-6 ${d.color} mb-3`} />
+                <div className="font-semibold text-white mb-1">{d.type}</div>
+                <div className="text-sm text-gray-400 mb-3 leading-relaxed">
+                  {d.description}
+                </div>
+                {eventExclusion.excluded ? (
+                  <div className="inline-flex rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs text-rose-300 mb-3">
+                    Excluded event
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between pt-3 border-t border-white/10">
+                  <span className="text-xs text-gray-500">{d.value}</span>
+                  <span className={`text-xs font-semibold ${d.color}`}>
+                    {d.incomeProtected > 0 ? `₹${d.incomeProtected} protected` : "No payout"}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
         </div>
 
-        {/* What happens preview */}
-        {selected !== null && (
+        {selectedDisruption ? (
           <div className="bg-gray-800/50 border border-gray-700 rounded-2xl p-6 mb-8 animate-fade-in">
             <h3 className="font-semibold text-white mb-4">
               What happens when you fire this trigger:
@@ -266,7 +304,7 @@ export default function TriggerPage() {
                 {
                   step: "01",
                   label: "Trigger detected",
-                  desc: `${disruptions[selected].value} confirmed via external API`,
+                  desc: `${selectedDisruption.value} confirmed via external API`,
                 },
                 {
                   step: "02",
@@ -275,32 +313,29 @@ export default function TriggerPage() {
                 },
                 {
                   step: "03",
-                  label: "Fraud scored",
-                  desc: "AI fraud engine assigns < 15% risk score",
+                  label: exclusion.excluded ? "Exclusion checked" : "Fraud scored",
+                  desc: exclusion.excluded
+                    ? exclusion.reason ?? "Standard exclusion applied"
+                    : "AI fraud engine assigns < 15% risk score",
                 },
                 {
                   step: "04",
-                  label: "UPI credited",
-                  desc: `₹${disruptions[selected].incomeProtected} in under 2 minutes`,
+                  label: exclusion.excluded ? "Claim blocked" : "UPI credited",
+                  desc: exclusion.excluded
+                    ? "The event is recorded but no payout is issued under policy terms"
+                    : `₹${selectedDisruption.incomeProtected} in under 2 minutes`,
                 },
               ].map((s, i) => (
                 <div key={i} className="bg-gray-900/60 rounded-xl p-3.5">
-                  <div className="text-gray-600 text-xs font-mono mb-1">
-                    {s.step}
-                  </div>
-                  <div className="font-semibold text-white text-xs mb-1">
-                    {s.label}
-                  </div>
-                  <div className="text-gray-500 text-xs leading-relaxed">
-                    {s.desc}
-                  </div>
+                  <div className="text-gray-600 text-xs font-mono mb-1">{s.step}</div>
+                  <div className="font-semibold text-white text-xs mb-1">{s.label}</div>
+                  <div className="text-gray-500 text-xs leading-relaxed">{s.desc}</div>
                 </div>
               ))}
             </div>
           </div>
-        )}
+        ) : null}
 
-        {/* Fire button */}
         <div className="flex justify-center">
           <button
             type="button"
@@ -311,7 +346,7 @@ export default function TriggerPage() {
             {firing ? (
               <>
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Firing trigger…
+                Firing trigger...
               </>
             ) : (
               <>
@@ -322,7 +357,7 @@ export default function TriggerPage() {
           </button>
         </div>
         <p className="text-center text-gray-500 text-sm mt-4">
-          This is a simulated demo — no real APIs or payments are involved.
+          This is a simulated demo. Covered events pay instantly; excluded events show the policy guardrails.
         </p>
       </div>
     </div>

@@ -1,9 +1,26 @@
 "use client";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 
-import type { RiskTier } from "@/lib/premium";
+import type { ActuarialBreakdown, RiskTier } from "@/lib/premium";
 export type { RiskTier } from "@/lib/premium";
 export { calculatePremium } from "@/lib/premium";
+
+export interface PolicyExclusion {
+  code: string;
+  label: string;
+  description: string;
+}
+
+export const STANDARD_EXCLUSIONS: PolicyExclusion[] = [
+  { code: "EX_WAR", label: "War & Armed Conflict", description: "Losses arising from war, invasion, or civil armed conflict." },
+  { code: "EX_TERROR", label: "Terrorism", description: "Losses directly caused by confirmed terrorist acts." },
+  { code: "EX_NUCLEAR", label: "Nuclear / Radiological", description: "Any nuclear, radiological, or chemical warfare event." },
+  { code: "EX_PANDEMIC", label: "Pandemic / Epidemic", description: "Income loss where the primary cause is a declared pandemic or epidemic." },
+  { code: "EX_GOVT_ACTION", label: "Government Action", description: "Direct government seizure, nationalisation, or targeted regulatory ban." },
+  { code: "EX_FORCE_MAJEURE", label: "Force Majeure", description: "Insurer-declared force majeure suspending all claims." },
+  { code: "EX_HEALTH", label: "Health / Life / Accident", description: "Health, life, accident, or medical expenses are not covered." },
+  { code: "EX_VEHICLE", label: "Vehicle Repair / Damage", description: "Mechanical breakdown, vehicle repair, or damage costs are not covered." },
+];
 
 export interface Worker {
   name: string;
@@ -16,6 +33,7 @@ export interface Worker {
   riskTier: RiskTier;
   weeklyPremium: number;
   maxCoverage: number;
+  actuarialBreakdown?: ActuarialBreakdown;
 }
 
 export interface Policy {
@@ -25,6 +43,8 @@ export interface Policy {
   premium: number;
   coverage: number;
   status: "active" | "expired";
+  exclusions: PolicyExclusion[];
+  actuarialBreakdown?: ActuarialBreakdown;
 }
 
 export interface Claim {
@@ -44,6 +64,26 @@ export interface DisruptionEvent {
   detectedAt: string;
   value: string;
   icon: string;
+}
+
+export function checkClaimExclusions(triggerType: string): {
+  excluded: boolean;
+  reason?: string;
+  code?: string;
+} {
+  const excludedTriggers: Record<string, { reason: string; code: string }> = {
+    pandemic_lockdown: { reason: "Loss caused by pandemic or epidemic declaration.", code: "EX_PANDEMIC" },
+    epidemic_closure: { reason: "Loss caused by epidemic closure.", code: "EX_PANDEMIC" },
+    govt_seizure: { reason: "Loss caused by direct government action.", code: "EX_GOVT_ACTION" },
+    nationalisation: { reason: "Loss caused by nationalisation.", code: "EX_GOVT_ACTION" },
+    armed_conflict: { reason: "Loss caused by armed conflict or war.", code: "EX_WAR" },
+    terrorism_event: { reason: "Loss caused by terrorism.", code: "EX_TERROR" },
+    nuclear_event: { reason: "Loss caused by nuclear or radiological event.", code: "EX_NUCLEAR" },
+    force_majeure: { reason: "Insurer force majeure declared, so claims are suspended.", code: "EX_FORCE_MAJEURE" },
+  };
+
+  const match = excludedTriggers[triggerType.toLowerCase()];
+  return match ? { excluded: true, ...match } : { excluded: false };
 }
 
 interface AppState {

@@ -6,6 +6,8 @@ type DisruptionInput = {
   value: string;
   zone: string;
   incomeProtected: number;
+  excluded?: boolean;
+  exclusionReason?: string;
 };
 
 function hashStringToU32(input: string) {
@@ -57,8 +59,9 @@ export async function POST(req: Request) {
       trigger: d.type,
       triggerTime: detectedAt,
       incomeProtected: d.incomeProtected,
-      status: "processing" as const,
+      status: d.excluded ? ("approved" as const) : ("processing" as const),
       fraudScore,
+      exclusionReason: d.exclusionReason,
     };
 
     return NextResponse.json({ activeDisruption, claim });

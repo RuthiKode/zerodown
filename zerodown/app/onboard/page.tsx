@@ -14,6 +14,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
+import type { ActuarialBreakdown } from "@/lib/premium";
 import Link from "next/link";
 
 const platforms = ["Zepto", "Blinkit", "Swiggy Instamart", "Dunzo", "BigBasket"];
@@ -24,6 +25,7 @@ type PremiumResult = {
   weeklyPremium: number;
   maxCoverage: number;
   trustScore: number;
+  actuarialBreakdown: ActuarialBreakdown;
 };
 
 export default function OnboardPage() {
@@ -93,6 +95,7 @@ export default function OnboardPage() {
       weeklyPremium: riskResult.weeklyPremium,
       maxCoverage: riskResult.maxCoverage,
       trustScore: riskResult.trustScore,
+      actuarialBreakdown: riskResult.actuarialBreakdown,
     });
     router.push("/policy");
   };
@@ -413,6 +416,58 @@ export default function OnboardPage() {
                     </div>
                     <div className="text-gray-400">
                       Platform: <span className="text-white">{form.platform}</span>
+                    </div>
+                    <div className="text-gray-400">
+                      Expected weekly loss:{" "}
+                      <span className="text-white">₹{riskResult.actuarialBreakdown.expectedLoss}</span>
+                    </div>
+                    <div className="text-gray-400">
+                      Avg. payout on valid claim:{" "}
+                      <span className="text-white">₹{riskResult.actuarialBreakdown.averagePayout}</span>
+                    </div>
+                    <div className="text-gray-400">
+                      Claim probability:{" "}
+                      <span className="text-white">
+                        {(riskResult.actuarialBreakdown.claimProbability * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="text-gray-400">
+                      Target loss ratio:{" "}
+                      <span className="text-white">
+                        {(riskResult.actuarialBreakdown.lossRatioTarget * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="bg-gray-900/60 border border-gray-700 rounded-xl p-4 mb-6">
+                    <div className="text-sm font-medium text-white mb-3">
+                      Pricing components
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div className="rounded-xl bg-gray-800/70 p-3">
+                        <div className="text-gray-400 mb-1">Risk loading</div>
+                        <div className="text-white font-semibold">
+                          ₹{riskResult.actuarialBreakdown.riskLoading}
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-gray-800/70 p-3">
+                        <div className="text-gray-400 mb-1">Expense load</div>
+                        <div className="text-white font-semibold">
+                          ₹{riskResult.actuarialBreakdown.expenseLoad}
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-gray-800/70 p-3">
+                        <div className="text-gray-400 mb-1">Reserve contribution</div>
+                        <div className="text-white font-semibold">
+                          ₹{riskResult.actuarialBreakdown.reserveContribution}
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-gray-800/70 p-3">
+                        <div className="text-gray-400 mb-1">Safety margin</div>
+                        <div className="text-white font-semibold">
+                          ₹{riskResult.actuarialBreakdown.safetyMargin}
+                        </div>
+                      </div>
                     </div>
                   </div>
 

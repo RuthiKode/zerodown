@@ -13,26 +13,9 @@ import {
   Brain,
   Lock,
 } from "lucide-react";
-import { useApp } from "@/lib/store";
+import { STANDARD_EXCLUSIONS, useApp } from "@/lib/store";
+import { makePolicyId } from "@/lib/utils";
 import Link from "next/link";
-
-function hashStringToU32(input: string) {
-  let hash = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
-function makePolicyId(seed: string) {
-  const suffix = hashStringToU32(seed)
-    .toString(36)
-    .toUpperCase()
-    .padStart(8, "0")
-    .slice(0, 8);
-  return `ZD-${suffix}`;
-}
 
 export default function PolicyPage() {
   const router = useRouter();
@@ -83,6 +66,8 @@ export default function PolicyPage() {
       premium: worker.weeklyPremium,
       coverage: worker.maxCoverage,
       status: "active",
+      exclusions: STANDARD_EXCLUSIONS,
+      actuarialBreakdown: worker.actuarialBreakdown,
     });
     setDone(true);
     await new Promise((r) => setTimeout(r, 1500));
@@ -105,7 +90,6 @@ export default function PolicyPage() {
 
   return (
     <div className="min-h-screen bg-gray-950">
-      {/* Nav */}
       <nav className="glass-nav px-6 py-4 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5">
           <div className="w-9 h-9 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-500/30">
@@ -125,14 +109,13 @@ export default function PolicyPage() {
             Your Weekly Policy
           </h1>
           <p className="text-gray-400">
-            Tailored by AI for your zone and platform. Coverage starts immediately after payment.
+            Tailored by AI for your zone and platform, with explicit exclusions and a
+            transparent actuarial price build.
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Left Column — Policy Details */}
           <div className="space-y-4">
-            {/* Worker card */}
             <div className="bg-gray-800/50 border border-gray-700 rounded-2xl p-6 card-hover">
               <div className="flex items-center justify-between mb-6">
                 <div>
@@ -144,23 +127,17 @@ export default function PolicyPage() {
                 </div>
                 <div className="text-right">
                   <div className="text-sm text-gray-400 mb-1">Risk Tier</div>
-                  <div
-                    className={`font-bold capitalize text-lg ${riskColor[worker.riskTier]}`}
-                  >
+                  <div className={`font-bold capitalize text-lg ${riskColor[worker.riskTier]}`}>
                     {worker.riskTier}
                   </div>
-                  <div className="text-sm text-gray-400">
-                    Trust: {worker.trustScore}/100
-                  </div>
+                  <div className="text-sm text-gray-400">Trust: {worker.trustScore}/100</div>
                 </div>
               </div>
 
               <div className="border-t border-gray-700 pt-6 grid grid-cols-2 gap-4 mb-6">
                 <div className="bg-gray-900/60 rounded-2xl p-4">
                   <div className="text-sm text-gray-400 mb-1">Weekly Premium</div>
-                  <div className="text-3xl font-bold text-white">
-                    ₹{worker.weeklyPremium}
-                  </div>
+                  <div className="text-3xl font-bold text-white">₹{worker.weeklyPremium}</div>
                   <div className="text-xs text-gray-500 mt-1">excl. GST</div>
                 </div>
                 <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-4">
@@ -176,8 +153,7 @@ export default function PolicyPage() {
                 <div>
                   <span className="text-gray-400">Coverage period: </span>
                   <span className="text-white">
-                    {today.toLocaleDateString("en-IN")} –{" "}
-                    {nextWeek.toLocaleDateString("en-IN")}
+                    {today.toLocaleDateString("en-IN")} - {nextWeek.toLocaleDateString("en-IN")}
                   </span>
                 </div>
                 <div>
@@ -187,7 +163,6 @@ export default function PolicyPage() {
               </div>
             </div>
 
-            {/* Covered triggers */}
             <div className="bg-gray-800/50 border border-gray-700 rounded-2xl p-6 card-hover">
               <div className="flex items-center gap-2 mb-4">
                 <Brain className="w-5 h-5 text-emerald-400" />
@@ -203,46 +178,137 @@ export default function PolicyPage() {
                 ))}
               </div>
             </div>
+
+            {worker.actuarialBreakdown ? (
+              <div className="bg-gray-800/50 border border-gray-700 rounded-2xl p-6 card-hover">
+                <div className="flex items-center gap-2 mb-4">
+                  <Brain className="w-5 h-5 text-emerald-400" />
+                  <h3 className="font-semibold text-white">Actuarial Breakdown</h3>
+                </div>
+                <p className="text-sm text-gray-400 mb-4">
+                  Premiums now separate expected loss from risk loading, operating expense,
+                  reserve build, and solvency margin.
+                </p>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="bg-gray-900/60 rounded-xl p-4">
+                    <div className="text-gray-400 mb-1">Claim Probability</div>
+                    <div className="text-white font-semibold">
+                      {(worker.actuarialBreakdown.claimProbability * 100).toFixed(1)}%
+                    </div>
+                  </div>
+                  <div className="bg-gray-900/60 rounded-xl p-4">
+                    <div className="text-gray-400 mb-1">Average Payout</div>
+                    <div className="text-white font-semibold">
+                      ₹{worker.actuarialBreakdown.averagePayout}
+                    </div>
+                  </div>
+                  <div className="bg-gray-900/60 rounded-xl p-4">
+                    <div className="text-gray-400 mb-1">Expected Loss</div>
+                    <div className="text-white font-semibold">
+                      ₹{worker.actuarialBreakdown.expectedLoss}
+                    </div>
+                  </div>
+                  <div className="bg-gray-900/60 rounded-xl p-4">
+                    <div className="text-gray-400 mb-1">Risk Loading</div>
+                    <div className="text-white font-semibold">
+                      ₹{worker.actuarialBreakdown.riskLoading}
+                    </div>
+                  </div>
+                  <div className="bg-gray-900/60 rounded-xl p-4">
+                    <div className="text-gray-400 mb-1">Expense Load</div>
+                    <div className="text-white font-semibold">
+                      ₹{worker.actuarialBreakdown.expenseLoad}
+                    </div>
+                  </div>
+                  <div className="bg-gray-900/60 rounded-xl p-4">
+                    <div className="text-gray-400 mb-1">Reserve Contribution</div>
+                    <div className="text-white font-semibold">
+                      ₹{worker.actuarialBreakdown.reserveContribution}
+                    </div>
+                  </div>
+                  <div className="bg-gray-900/60 rounded-xl p-4">
+                    <div className="text-gray-400 mb-1">Safety Margin</div>
+                    <div className="text-white font-semibold">
+                      ₹{worker.actuarialBreakdown.safetyMargin}
+                    </div>
+                  </div>
+                  <div className="bg-gray-900/60 rounded-xl p-4">
+                    <div className="text-gray-400 mb-1">Gross Premium</div>
+                    <div className="text-white font-semibold">
+                      ₹{worker.actuarialBreakdown.grossPremium}
+                    </div>
+                  </div>
+                  <div className="bg-gray-900/60 rounded-xl p-4">
+                    <div className="text-gray-400 mb-1">Target Loss Ratio</div>
+                    <div className="text-white font-semibold">
+                      {(worker.actuarialBreakdown.lossRatioTarget * 100).toFixed(1)}%
+                    </div>
+                  </div>
+                  <div className="bg-gray-900/60 rounded-xl p-4">
+                    <div className="text-gray-400 mb-1">Coverage Utilization</div>
+                    <div className="text-white font-semibold">
+                      {(worker.actuarialBreakdown.coverageUtilization * 100).toFixed(1)}%
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
 
-          {/* Right Column — Checkout */}
           <div className="space-y-4">
-            {/* Exclusions */}
             <div className="bg-gray-800/50 border border-gray-700 rounded-2xl p-6">
               <h3 className="font-semibold text-white mb-4">What is NOT covered</h3>
+              <p className="text-sm text-gray-400 mb-4">
+                Standard insurance exclusions are enforced during claim validation to avoid
+                covering systemic, catastrophic, or non-insurable events.
+              </p>
               <div className="space-y-2.5">
-                {[
-                  "Health or life insurance",
-                  "Vehicle repairs or accidents",
-                  "Fuel costs",
-                  "Equipment damage",
-                ].map((item, i) => (
+                {STANDARD_EXCLUSIONS.map((item) => (
                   <div
-                    key={i}
-                    className="flex items-center gap-2.5 text-sm text-gray-500"
+                    key={item.code}
+                    className="rounded-xl border border-gray-700/70 bg-gray-900/40 p-3"
                   >
-                    <div className="w-4 h-4 rounded-full border border-gray-600 flex items-center justify-center flex-shrink-0">
-                      <div className="w-1.5 h-px bg-gray-500" />
+                    <div className="flex items-center gap-2.5 text-sm text-gray-300 mb-1">
+                      <div className="w-4 h-4 rounded-full border border-gray-600 flex items-center justify-center flex-shrink-0">
+                        <div className="w-1.5 h-px bg-gray-500" />
+                      </div>
+                      {item.label}
                     </div>
-                    {item}
+                    <div className="pl-6 text-xs text-gray-500">{item.description}</div>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Order Summary + Checkout */}
             <div className="bg-gray-800/50 border border-gray-700 rounded-2xl p-6">
               <h3 className="font-semibold text-white mb-4">Order Summary</h3>
               <div className="space-y-3 text-sm mb-6">
+                <div className="flex justify-between">
+                  <span className="text-gray-400">Expected loss cost</span>
+                  <span className="text-white">₹{worker.actuarialBreakdown?.expectedLoss ?? 0}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400">Risk + expense + reserves</span>
+                  <span className="text-white">
+                    ₹
+                    {(
+                      (worker.actuarialBreakdown?.riskLoading ?? 0) +
+                      (worker.actuarialBreakdown?.expenseLoad ?? 0) +
+                      (worker.actuarialBreakdown?.reserveContribution ?? 0)
+                    ).toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400">Solvency margin</span>
+                  <span className="text-white">₹{worker.actuarialBreakdown?.safetyMargin ?? 0}</span>
+                </div>
                 <div className="flex justify-between">
                   <span className="text-gray-400">Weekly Premium</span>
                   <span className="text-white">₹{worker.weeklyPremium}.00</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-400">GST (18%)</span>
-                  <span className="text-white">
-                    ₹{Math.round(worker.weeklyPremium * 0.18)}.00
-                  </span>
+                  <span className="text-white">₹{Math.round(worker.weeklyPremium * 0.18)}.00</span>
                 </div>
                 <div className="border-t border-gray-700 pt-3 flex justify-between font-semibold text-base">
                   <span className="text-white">Total</span>
@@ -252,16 +318,14 @@ export default function PolicyPage() {
 
               <div className="bg-gray-900/60 rounded-xl p-4 mb-4 text-center">
                 <div className="text-sm text-gray-400 mb-1">Pay via</div>
-                <div className="font-semibold text-white">
-                  UPI / Razorpay (Sandbox)
-                </div>
+                <div className="font-semibold text-white">UPI / Razorpay (Sandbox)</div>
               </div>
 
               {done ? (
                 <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 flex items-center gap-3">
                   <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
                   <span className="text-emerald-400 font-medium">
-                    Policy activated! Redirecting to your dashboard…
+                    Policy activated! Redirecting to your dashboard...
                   </span>
                 </div>
               ) : (
@@ -274,11 +338,11 @@ export default function PolicyPage() {
                   {purchasing ? (
                     <>
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Processing payment…
+                      Processing payment...
                     </>
                   ) : (
                     <>
-                      Activate Coverage — ₹{totalWithGst}
+                      Activate Coverage - ₹{totalWithGst}
                       <ArrowRight className="w-5 h-5" />
                     </>
                   )}
@@ -286,7 +350,7 @@ export default function PolicyPage() {
               )}
 
               <p className="text-xs text-gray-500 text-center mt-3">
-                Sandbox simulation — no real payment is processed.
+                Sandbox simulation only. No real payment is processed.
               </p>
             </div>
           </div>
